@@ -227,6 +227,12 @@ export default function OrderDetailsPage() {
                     <strong>
                       {item.quantity}× {item.name ?? "Item"}
                     </strong>
+                    {item.status === "cancelled" ? (
+                      // Wrapped so the item-note style (direct child spans) does not restyle the badge.
+                      <div>
+                        <StatusBadge status="cancelled" />
+                      </div>
+                    ) : null}
                     <span>
                       Unit price {formatPeso(item.unitPrice)} · Subtotal{" "}
                       {formatPeso(item.subtotal)}

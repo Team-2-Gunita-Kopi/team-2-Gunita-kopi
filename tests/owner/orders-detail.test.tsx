@@ -160,6 +160,13 @@ describe("Order details page", () => {
     renderWithProviders(<OrderDetailsPage />);
     await screen.findByRole("heading", { name: "Order 012" });
 
+    // Like the POS: the cancelled item carries a Cancelled badge, the others do not.
+    const cancelled = screen.getByText("1× Ensaymada")
+      .parentElement as HTMLElement;
+    expect(within(cancelled).getByText("Cancelled")).toBeInTheDocument();
+    const kept = screen.getByText("2× Longsilog").parentElement as HTMLElement;
+    expect(within(kept).queryByText("Cancelled")).toBeNull();
+
     const payment = screen.getByRole("heading", { name: "Payment" }).nextElementSibling as HTMLElement;
     expect(within(payment).getByText("Refunded").nextElementSibling).toHaveTextContent("₱60.00");
     expect(within(payment).getByText("Refund reason").nextElementSibling).toHaveTextContent("Wrong order");
