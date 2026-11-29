@@ -8,9 +8,7 @@ vi.mock("@/owner/lib/use-mocks", () => ({ USE_MOCKS: false }));
 
 const ordersApi = vi.hoisted(() => ({
   listOrders: vi.fn(),
-  updateOrderStatus: vi.fn(),
   getOrder: vi.fn(),
-  NEXT_STATUS: { pending: "preparing", preparing: "completed" },
 }));
 vi.mock("@/owner/features/orders/api", () => ordersApi);
 
@@ -61,7 +59,6 @@ const order: Order = {
 describe("Owner orders board", () => {
   beforeEach(() => {
     ordersApi.listOrders.mockReset().mockResolvedValue([order]);
-    ordersApi.updateOrderStatus.mockReset().mockResolvedValue(order);
     ordersApi.getOrder.mockReset().mockResolvedValue(order);
   });
 
@@ -126,12 +123,15 @@ describe("Owner orders board", () => {
     });
   });
 
-  // Orders are handled by the staff on the POS; the Owner board only lists them (2026-11-28).
-  it("shows the queue number as plain text and keeps actions off the board", async () => {
+  // Orders are handled by the staff on the POS; the Owner opens them read-only (2026-11-29).
+  it("opens the order details from the queue number and keeps actions off the board", async () => {
     renderWithProviders(<OrdersPage />);
     const table = screen.getByRole("table");
-    expect(await within(table).findByText("012")).toBeInTheDocument();
-    expect(within(table).queryByRole("link")).not.toBeInTheDocument();
+    expect(
+      await within(table).findByRole("link", {
+        name: "View details for order 012",
+      }),
+    ).toHaveAttribute("href", "/admin/orders/12");
     expect(
       screen.queryByRole("button", { name: /Actions for order/ }),
     ).not.toBeInTheDocument();

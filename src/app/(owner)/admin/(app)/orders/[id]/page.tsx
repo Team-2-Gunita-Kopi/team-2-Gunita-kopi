@@ -3,7 +3,6 @@
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useQueryClient } from "@tanstack/react-query";
 import {
   Button,
   Dialog,
@@ -12,23 +11,12 @@ import {
   StatusBadge,
   formatPeso,
   formatQueueNumber,
-  useConfirm,
-  useToast,
 } from "@/ui";
-import type { Order, OrderStatus } from "@/contracts";
-import {
-  ORDER_STATUS_LABEL,
-  canCancel as canCancelStatus,
-  orderRefund,
-  type Order as ReceiptOrder,
-} from "@/contracts/ui";
+import type { Order } from "@/contracts";
+import { orderRefund, type Order as ReceiptOrder } from "@/contracts/ui";
 import { useLiveQuery } from "@/owner/lib/data";
 import { USE_MOCKS } from "@/owner/lib/use-mocks";
-import {
-  getOrder,
-  NEXT_STATUS,
-  updateOrderStatus,
-} from "@/owner/features/orders/api";
+import { getOrder } from "@/owner/features/orders/api";
 
 const DATE_TIME_FORMATTER = new Intl.DateTimeFormat("en-US", {
   timeZone: "Asia/Manila",
@@ -134,13 +122,11 @@ function toReceiptOrder(order: Order): ReceiptOrder {
   };
 }
 
+// Read-only for the Owner: order status changes and cancels are done by the staff on the POS.
 export default function OrderDetailsPage() {
   const { id } = useParams<{ id: string }>();
   const orderId = Number(id);
   const validId = Number.isSafeInteger(orderId) && orderId > 0;
-  const toast = useToast();
-  const confirm = useConfirm();
-  const client = useQueryClient();
   const [receiptOpen, setReceiptOpen] = useState(false);
   const [showSlip, setShowSlip] = useState(false);
   const orderQuery = useLiveQuery(["order", orderId], () => getOrder(orderId), {
@@ -152,39 +138,10 @@ export default function OrderDetailsPage() {
     () => (order ? toReceiptOrder(order) : null),
     [order],
   );
-  const nextStatus = order ? NEXT_STATUS[order.status] : undefined;
-  // Only while pending: once preparing the customer pays for the order.
-  const canCancel = order ? canCancelStatus(order.status) : false;
   const refund = useMemo(
     () => (order ? orderRefund(order.items) : { amount: 0, reason: null }),
     [order],
   );
-
-  const changeStatus = async (status: OrderStatus) => {
-    if (!order) return;
-    try {
-      const updated = await updateOrderStatus(order.orderId, status);
-      toast(`Order marked ${ORDER_STATUS_LABEL[status]}.`);
-      client.setQueryData(["order", orderId], updated);
-      await client.invalidateQueries({ queryKey: ["orders"] });
-    } catch (error) {
-      toast(
-        error instanceof Error ? error.message : "Could not update the order.",
-        true,
-      );
-    }
-  };
-
-  const cancelOrder = async () => {
-    if (!order) return;
-    const accepted = await confirm({
-      title: "Cancel order",
-      message: `Cancel order ${formatQueueNumber(order.orderId)}? Cancelled orders cannot be reopened.`,
-      confirmLabel: "Cancel order",
-      danger: true,
-    });
-    if (accepted) await changeStatus("cancelled");
-  };
 
   if (USE_MOCKS) {
     return (
@@ -250,26 +207,6 @@ export default function OrderDetailsPage() {
             <Icon name="printer" />
             Receipt
           </Button>
-          {nextStatus ? (
-            <Button
-              size="sm"
-              variant="primary"
-              onClick={() => void changeStatus(nextStatus)}
-            >
-              {order.status === "pending"
-                ? "Pending → Preparing"
-                : "Preparing → Completed"}
-            </Button>
-          ) : null}
-          {canCancel ? (
-            <Button
-              size="sm"
-              variant="danger"
-              onClick={() => void cancelOrder()}
-            >
-              Cancel order
-            </Button>
-          ) : null}
         </div>
       </header>
 
@@ -290,6 +227,10 @@ export default function OrderDetailsPage() {
                     <strong>
                       {item.quantity}× {item.name ?? "Item"}
                     </strong>
+                    <span>
+                      Unit price {formatPeso(item.unitPrice)} · Subtotal{" "}
+                      {formatPeso(item.subtotal)}
+                    </span>
                     {item.customization ? (
                       <span>{item.customization}</span>
                     ) : null}
@@ -298,7 +239,9 @@ export default function OrderDetailsPage() {
                     ) : null}
                     {addons.map((addon) => (
                       <span key={addon.lineId}>
-                        + {addon.quantity}× {addon.name ?? "Add-on"}
+                        + {addon.quantity}× {addon.name ?? "Add-on"} · Unit
+                        price {formatPeso(addon.unitPrice)} · Subtotal{" "}
+                        {formatPeso(addon.subtotal)}
                       </span>
                     ))}
                   </div>
@@ -316,6 +259,10 @@ export default function OrderDetailsPage() {
         <aside className="card order-detail-card order-detail-meta">
           <h2>Details</h2>
           <dl>
+            <div>
+              <dt>Order ID</dt>
+              <dd>{order.orderId}</dd>
+            </div>
             <div>
               <dt>Queue number</dt>
               <dd>{formatQueueNumber(order.orderId)}</dd>
@@ -337,7 +284,7 @@ export default function OrderDetailsPage() {
               </dd>
             </div>
             <div>
-              <dt>Taken by</dt>
+              <dt>Cashier</dt>
               <dd>{order.cashierName ?? "—"}</dd>
             </div>
           </dl>
