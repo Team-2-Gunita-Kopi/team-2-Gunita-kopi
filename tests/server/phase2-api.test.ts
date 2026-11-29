@@ -1299,6 +1299,35 @@ describe("orders and checkout", () => {
     expect(bogus.status).toBe(400);
   });
 
+  // The Owner views every order but never processes one: order processing stays on the POS (2026-11-29).
+  it("lets the Owner view an order but not change its status or cancel its items", async () => {
+    onQuery = ordersDb;
+    const view = await call(orderById.GET(req("GET", "/api/orders/7", OWNER), params({ id: "7" })));
+    expect(view.status).toBe(200);
+    expect(view.body.data).toMatchObject({ orderId: 7, total: 255 });
+
+    calls.length = 0;
+    for (const status of ["preparing", "completed", "cancelled"]) {
+      const r = await call(
+        orderById.PATCH(req("PATCH", "/api/orders/7", OWNER, { status }), params({ id: "7" })),
+      );
+      expect(r.status).toBe(403);
+    }
+    const cancel = await call(
+      cancelItems.POST(
+        req("POST", "/api/orders/7/cancel-items", OWNER, {
+          items: [{ lineId: 1, quantity: 1 }],
+          reason: "Wrong order",
+        }),
+        params({ id: "7" }),
+      ),
+    );
+    expect(cancel.status).toBe(403);
+    expect(calls).toHaveLength(0);
+    expect(rpcCalls).toHaveLength(0);
+    expect(audits).toHaveLength(0);
+  });
+
   // A customer may cancel one item, not the whole order (design 2026-11-28).
   const lines7 = order7.data as Record<string, unknown>[];
   const withStatus = (...statuses: string[]): Result => ({

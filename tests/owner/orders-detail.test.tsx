@@ -1,7 +1,7 @@
 import React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import userEvent from "@testing-library/user-event";
-import { screen, waitFor, within } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import type { Order } from "@/contracts";
 import { renderWithProviders } from "@/owner/test/render";
 
@@ -11,11 +11,7 @@ vi.mock("next/navigation", async (importOriginal) => ({
   useParams: () => ({ id: "12" }),
 }));
 
-const ordersApi = vi.hoisted(() => ({
-  getOrder: vi.fn(),
-  updateOrderStatus: vi.fn(),
-  NEXT_STATUS: { pending: "preparing", preparing: "completed" },
-}));
+const ordersApi = vi.hoisted(() => ({ getOrder: vi.fn() }));
 vi.mock("@/owner/features/orders/api", () => ordersApi);
 
 import OrderDetailsPage from "@/app/(owner)/admin/(app)/orders/[id]/page";
@@ -39,7 +35,7 @@ const order: Order = {
       unitPrice: 140,
       subtotal: 280,
       customization: "Scrambled egg",
-      specialInstructions: null,
+      specialInstructions: "Extra rice",
       status: "pending",
       cancelReason: null,
     },
@@ -68,53 +64,65 @@ const order: Order = {
   },
 };
 
+const detail = (label: string) => screen.getByText(label).nextElementSibling;
+
 describe("Order details page", () => {
   beforeEach(() => {
     ordersApi.getOrder.mockReset().mockResolvedValue(order);
-    ordersApi.updateOrderStatus
-      .mockReset()
-      .mockImplementation((_id: number, status: Order["status"]) =>
-        Promise.resolve({ ...order, status }),
-      );
   });
 
-  it("shows order items, queue details, payment, and status actions", async () => {
+  it("shows the complete order: details, items with prices and add-ons, and payment", async () => {
     renderWithProviders(<OrderDetailsPage />);
 
     expect(
       await screen.findByRole("heading", { name: "Order 012" }),
     ).toBeInTheDocument();
-    expect(screen.getByText("2× Longsilog")).toBeInTheDocument();
-    expect(screen.getByText("+ 2× Oreo Biscuits")).toBeInTheDocument();
-    expect(screen.getByText("012")).toBeInTheDocument();
-    expect(screen.getAllByText("Juan Dela Cruz")).toHaveLength(2);
-    expect(screen.getByText("₱400.00")).toBeInTheDocument();
+    expect(detail("Order ID")).toHaveTextContent("12");
+    expect(detail("Queue number")).toHaveTextContent("012");
+    expect(detail("Cashier")).toHaveTextContent("Juan Dela Cruz");
+    expect(detail("Date & time")).toHaveTextContent(/Nov 3, 2026, 2:22\sAM/);
+    expect(detail("Order type")).toHaveTextContent("Take-out");
+    expect(detail("Status")).toHaveTextContent("Pending");
+
+    const product = screen.getByText("2× Longsilog")
+      .parentElement as HTMLElement;
     expect(
-      screen.getByRole("button", { name: "Pending → Preparing" }),
+      within(product).getByText("Unit price ₱140.00 · Subtotal ₱280.00"),
     ).toBeInTheDocument();
+    expect(within(product).getByText("Scrambled egg")).toBeInTheDocument();
+    expect(within(product).getByText("Note: Extra rice")).toBeInTheDocument();
+    // The add-on sits under its product, with its own unit price and subtotal.
     expect(
-      screen.getByRole("button", { name: "Cancel order" }),
+      within(product).getByText(
+        "+ 2× Oreo Biscuits · Unit price ₱25.00 · Subtotal ₱50.00",
+      ),
     ).toBeInTheDocument();
+    expect(product.nextElementSibling).toHaveTextContent("₱330.00");
+
+    expect(detail("Method")).toHaveTextContent("Cash");
+    expect(detail("Amount paid")).toHaveTextContent("₱400.00");
+    expect(detail("Total")).toHaveTextContent("₱330.00");
   });
 
-  it("advances the order status from its detail page", async () => {
-    const user = userEvent.setup();
-    renderWithProviders(<OrderDetailsPage />);
-    await screen.findByRole("heading", { name: "Order 012" });
+  // Order processing stays on the POS: the Owner can only view and print (2026-11-29).
+  it.each(["pending", "preparing", "completed"] as const)(
+    "offers no status change, edit, or cancel on a %s order",
+    async (status) => {
+      ordersApi.getOrder.mockResolvedValue({
+        ...order,
+        status,
+        items: order.items.map((i) => ({ ...i, status })),
+      });
+      renderWithProviders(<OrderDetailsPage />);
+      await screen.findByRole("heading", { name: "Order 012" });
 
-    await user.click(
-      screen.getByRole("button", { name: "Pending → Preparing" }),
-    );
-
-    await waitFor(() => {
-      expect(ordersApi.updateOrderStatus).toHaveBeenCalledWith(12, "preparing");
-    });
-    // Why: the button label changing is easy to miss; the toast confirms the server accepted it.
-    expect(await screen.findByText("Order marked Preparing.")).toBeInTheDocument();
-    expect(
-      await screen.findByRole("button", { name: "Preparing → Completed" }),
-    ).toBeInTheDocument();
-  });
+      expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual([
+        "Receipt",
+      ]);
+      expect(screen.queryByRole("textbox")).toBeNull();
+      expect(screen.queryByRole("combobox")).toBeNull();
+    },
+  );
 
   it("opens a printable receipt from the order details", async () => {
     const user = userEvent.setup();
@@ -125,18 +133,6 @@ describe("Order details page", () => {
 
     expect(screen.getByRole("dialog", { name: "Receipt" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Print" })).toBeInTheDocument();
-  });
-
-  // Once preparing, the customer pays for the order: the Owner cannot cancel it either.
-  it("offers no cancel once the order is preparing", async () => {
-    ordersApi.getOrder.mockResolvedValue({
-      ...order,
-      status: "preparing",
-      items: order.items.map((i) => ({ ...i, status: "preparing" as const })),
-    });
-    renderWithProviders(<OrderDetailsPage />);
-    await screen.findByRole("heading", { name: "Order 012" });
-    expect(screen.queryByRole("button", { name: "Cancel order" })).toBeNull();
   });
 
   // Paid 400 = total 330 + change 10 + refunded 60.

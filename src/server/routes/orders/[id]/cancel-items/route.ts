@@ -6,9 +6,10 @@ import { cancelOrderItems } from "@/server/modules/orders/service";
 
 type Ctx = { params: Promise<{ id: string }> };
 
-// Cancel chosen items of a pending order, both roles, with the reason for the refund.
+// Cancel chosen items of a pending order, with the reason for the refund. Barista only:
+// the Owner only views orders.
 export const POST = route(async (req, ctx: Ctx) => {
-  const user = await requireRole(req, ["owner_admin", "barista"]);
+  const user = await requireRole(req, "barista");
   const id = await readId(ctx);
   const body = await readJson(req, CancelOrderItemsRequestSchema);
   return jsonResponse(await cancelOrderItems(user, id, body));

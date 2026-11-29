@@ -63,8 +63,8 @@ Route handlers in `apps/api` (Next.js on Vercel Functions). Request and response
 | `GET`   | `/api/orders`                | owner, barista            | Order board and queue, with items          | FR-10          |
 | `POST`  | `/api/orders`                | barista                   | Checkout (online)                          | FR-01 to FR-13 |
 | `GET`   | `/api/orders/[id]`           | owner, barista            | Order, receipt and order slip data         | FR-08, FR-09   |
-| `PATCH` | `/api/orders/[id]`           | owner, barista            | Change order status                        | FR-10          |
-| `POST`  | `/api/orders/[id]/cancel-items` | owner, barista         | Cancel chosen items of an order            | FR-10          |
+| `PATCH` | `/api/orders/[id]`           | barista                   | Change order status                        | FR-10          |
+| `POST`  | `/api/orders/[id]/cancel-items` | barista                | Cancel chosen items of an order            | FR-10          |
 | `POST`  | `/api/sync`                  | barista                   | Save offline orders                        | FR-56 to FR-60 |
 | `GET`   | `/api/reports/[type]`        | owner                     | Daily, monthly, best sellers, stock status | FR-30 to FR-35 |
 | `GET`   | `/api/dashboard`             | owner                     | Dashboard summary                          | FR-36 to FR-39 |

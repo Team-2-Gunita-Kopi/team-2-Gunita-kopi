@@ -12,9 +12,10 @@ export const GET = route(async (req, ctx: Ctx) => {
   return jsonResponse(await getOrder(user, await readId(ctx)));
 });
 
-// Status change (FR-10), both roles. Invalid transitions answer 409 INVALID_TRANSITION.
+// Status change (FR-10). Order processing is a Barista function; the Owner only views orders.
+// Invalid transitions answer 409 INVALID_TRANSITION.
 export const PATCH = route(async (req, ctx: Ctx) => {
-  const user = await requireRole(req, ["owner_admin", "barista"]);
+  const user = await requireRole(req, "barista");
   const id = await readId(ctx);
   const { status } = await readJson(req, UpdateOrderStatusRequestSchema);
   return jsonResponse(await updateOrderStatus(user, id, status));

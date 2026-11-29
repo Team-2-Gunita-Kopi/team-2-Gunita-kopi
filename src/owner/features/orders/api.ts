@@ -1,9 +1,4 @@
-import {
-  OrderSchema,
-  pageOf,
-  type Order,
-  type OrderStatus,
-} from "@/contracts";
+import { OrderSchema, pageOf, type Order, type OrderStatus } from "@/contracts";
 import { apiAllPages, apiData } from "@/owner/lib/api-client";
 
 export interface OrdersFilter {
@@ -38,17 +33,3 @@ export function listOrders(filters: OrdersFilter = {}): Promise<Order[]> {
   const suffix = params ? `?${params}` : "";
   return apiAllPages(`/api/orders${suffix}`, pageOf(OrderSchema));
 }
-
-export const NEXT_STATUS: Partial<Record<OrderStatus, OrderStatus>> = {
-  pending: "preparing",
-  preparing: "completed",
-};
-
-export const updateOrderStatus = (
-  orderId: number,
-  status: OrderStatus,
-): Promise<Order> =>
-  apiData(`/api/orders/${orderId}`, OrderSchema, {
-    method: "PATCH",
-    body: JSON.stringify({ status }),
-  });
