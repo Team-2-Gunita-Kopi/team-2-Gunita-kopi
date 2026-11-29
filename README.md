@@ -12,6 +12,9 @@ https://gunitakopi.vercel.app/admin/login
 **Staff username**: Juan
 **password**: barista1
 
+**Admin Gmail**: admingunitakopi@gmail.com
+**password**: gunita1234
+
 ## Key Architecture Rule
 
 > **Important**: The frontend websites (the Owner area (`/admin`) and the POS area (`/staff`)) **never connect directly to the database**. All business data requests go to the site's own `/api` route, which reads the HttpOnly session cookie on the server and forwards the call to the backend API (the backend (`src/server`), a private Vercel service) with the user's token. The browser never holds a token. The frontend uses Supabase Auth strictly for user authentication. The database is protected behind Row Level Security (RLS) and server-side authorization.
