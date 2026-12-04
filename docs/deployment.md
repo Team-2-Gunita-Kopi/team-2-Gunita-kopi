@@ -81,7 +81,12 @@ merge to main (only when CI is green) --> Vercel Production (uses the production
    - Add required reviewers on `production`.
    - The manual "Database Migrations" workflow uses these environments. It applies only the exact
      versions you list.
-3. **CI runs on every PR to `main`:**
+3. For a free Supabase project, go to Settings → Secrets and variables → Actions → add the
+   repository secrets `SUPABASE_URL` (`https://<ref>.supabase.co`) and `SUPABASE_ANON_KEY` (the
+   publishable key). `.github/workflows/supabase-keepalive.yml` uses them twice a day to make one
+   read, so the project does not pause after 7 days without activity. Run it once from Actions →
+   "Supabase Keepalive" → Run workflow to check the secrets.
+4. **CI runs on every PR to `main`:**
    - Service-role key isolation check.
    - Dependency audit (high and above).
    - Lint, typecheck, all tests and the build.
@@ -211,7 +216,9 @@ merge to main (only when CI is green) --> Vercel Production (uses the production
 - **Logs:** `npx -y vercel@66.6.0 logs <deployment-url>`, plus Supabase → Logs.
 - **Backups:** the free Supabase plan has no point-in-time restore. Take a weekly `pg_dump`
   through the pooler URL and store it off-site.
-- **Free Supabase projects pause after a week without traffic.** Daily shop use prevents this.
+- **Free Supabase projects pause after a week without database activity.** Daily shop use and
+  the "Supabase Keepalive" workflow (Phase 2, step 3) prevent this. A failed keepalive run usually
+  means the secrets are wrong or the project is already paused.
 
 ## Speed: why some requests are slow, and what was done
 
