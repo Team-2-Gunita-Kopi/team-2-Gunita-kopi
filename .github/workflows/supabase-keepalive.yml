@@ -1,0 +1,36 @@
+name: Supabase Keepalive
+
+# Free Supabase projects pause after 7 days without database activity. This job makes one read
+# through the API that runs a real query: it lists Storage buckets as the anonymous role, and RLS
+# returns an empty list. It needs only the publishable key, which browsers already see. The anon
+# role has no access to public tables by design, and SUPABASE_DB_URL or the service-role key would
+# be far more privilege than a ping needs.
+# Repository secrets (Settings > Secrets and variables > Actions): SUPABASE_URL, SUPABASE_ANON_KEY.
+# Schedules run only from the default branch. GitHub disables them in a public repository after
+# 60 days without commits; re-enable the workflow under Actions if that happens.
+
+on:
+  schedule:
+    - cron: "17 */12 * * *" # twice a day, off the hour (GitHub delays runs at :00)
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    name: Query Supabase
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: List Storage buckets as the anonymous role
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          set -euo pipefail
+          : "${SUPABASE_URL:?repository secret is not set}" "${SUPABASE_ANON_KEY:?repository secret is not set}"
+          # A paused or misconfigured project answers non-2xx, so the run fails and GitHub emails.
+          curl --fail-with-body -sS --retry 3 --max-time 30 \
+            -H "apikey: $SUPABASE_ANON_KEY" -H "Authorization: Bearer $SUPABASE_ANON_KEY" \
+            "${SUPABASE_URL%/}/storage/v1/bucket"
+          echo "Supabase answered at $(date -u +%FT%TZ)" >> "$GITHUB_STEP_SUMMARY"
